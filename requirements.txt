@@ -2,3 +2,8 @@ streamlit
 pandas
 scikit-learn
 groq
+numpy
+edge-tts
+SpeechRecognition
+pypdf
+joblib
