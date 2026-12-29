@@ -100,6 +100,7 @@ defaults = {
     "page": "Home",
 
     "messages": [],
+    "document_messages": [],
 
     "total_questions": 0,
 
@@ -788,6 +789,26 @@ def process_question(
             "timestamp": datetime.now().isoformat()
         }
     )
+
+    # Keep document questions and answers separate from the general chat.
+    if force_groq:
+        st.session_state.document_messages.append(
+            {
+                "role": "user",
+                "content": prompt,
+                "timestamp": datetime.now().isoformat()
+            }
+        )
+        st.session_state.document_messages.append(
+            {
+                "role": "assistant",
+                "content": final_answer,
+                "question": prompt,
+                "source": source_type,
+                "response_time": response_time,
+                "timestamp": datetime.now().isoformat()
+            }
+        )
 
 
     # =====================================================
@@ -2179,6 +2200,8 @@ elif st.session_state.page == "Documents":
                     name
                 )
 
+                # Start a fresh conversation for the newly uploaded document.
+                st.session_state.document_messages = []
 
                 st.success(
                     f"✅ {name} loaded successfully."
@@ -2228,21 +2251,41 @@ elif st.session_state.page == "Documents":
             "💬 Ask About Document"
         )
 
+        # Show the conversation saved by process_question().
+        # Without this loop, the AI answer is generated and saved,
+        # but the Documents page does not render it on screen.
+        for index, message in enumerate(st.session_state.document_messages):
+            with st.chat_message(message.get("role", "assistant")):
+                st.markdown(message.get("content", ""))
+
+                if message.get("role") == "assistant":
+                    if st.button(
+                        "🔊 Listen to response",
+                        key=f"document_speak_{index}"
+                    ):
+                        if TTS_AVAILABLE:
+                            audio_file = generate_speech(message.get("content", ""))
+                            if audio_file:
+                                audio_player(audio_file)
+                        else:
+                            st.warning(
+                                "Install pyttsx3 using: py -3.12 -m pip install pyttsx3"
+                            )
 
         document_question = st.chat_input(
             "Ask something about the document...",
             key="document_question"
         )
 
-
         if document_question:
-
-            process_question(
-                document_question,
-                force_groq=True
-            )
-
-            st.rerun()
+            if not st.session_state.document_text.strip():
+                st.error("The uploaded document has no extractable text. Try a text-based PDF or OCR for scanned pages.")
+            else:
+                process_question(
+                    document_question,
+                    force_groq=True
+                )
+                st.rerun()
 
 
 # =========================================================
